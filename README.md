@@ -1,5 +1,9 @@
 # BC Place Names Explorer
 
+<!-- coolcode:guide -->
+Search a name or nearby coordinates, inspect a naming decision and export the visible page as CSV or GeoJSON. Nearby official-status filtering applies to the current page only, and a reference point is not a feature boundary or entrance.
+<!-- /coolcode:guide -->
+
 A browser tool for exploring the names of peaks, creeks, parks and communities in British Columbia. Search the provincial record by name or around a chosen point, distinguish official from other recorded names, inspect naming decisions, and follow the original record for historical notes.
 
 **Use in browser:** https://coolcode.ca/bcplacenames/

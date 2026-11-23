@@ -15,5 +15,9 @@
   "url": "/bcplacenames/",
   "source": "https://github.com/jsdyer/bcplacenames",
   "hosting": "project",
-  "access": "browser"
+  "access": "browser",
+  "data_info": {
+    "mode": "live",
+    "detail": "The BC Geographical Names service returns matches for the name or location you choose."
+  }
 }
