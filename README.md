@@ -1,6 +1,8 @@
 # BC Place Names Explorer
 
 <!-- coolcode:guide -->
+Choose a name to explore official Canadian features or historic sites around its published point. A nearby link from another tool fills in coordinates for you. Select Explore names to contact the provincial service.
+
 Search a name or nearby coordinates, inspect a naming decision and export the visible page as CSV or GeoJSON. Nearby official-status filtering applies to the current page only, and a reference point is not a feature boundary or entrance.
 <!-- /coolcode:guide -->
 
@@ -56,3 +58,9 @@ The service may be unavailable or change its response schema. Searches happen on
 The BC service receives your submitted name or coordinates. OpenStreetMap receives tile requests for the area you view. Device location is requested only after **Use my location**, and is sent to BC only after you press **Explore names**. CoolCode counts page opens by tool ID. The count excludes names and locations. The app uses no accounts, cookies or persistent app storage. Nothing uploads photographs. Shared links contain a name-record ID, not the search coordinates. Exported files are generated locally.
 
 For problems with this independent explorer, [open an issue](https://github.com/jsdyer/bcplacenames/issues). For corrections to name records, use the BC Geographical Names Office's contact information.
+
+## Related public places
+
+[Explore the Fort Langley site](https://coolcode.ca/bcplacenames/#near=49.168833,-122.573067&km=10). Coordinates in the fragment prefill the nearby form. Only submitting sends that point to the naming service. Outward links use a selected public name record's coordinates, never the search text, the search centre or a device position. Results are spatial leads. Neither proximity nor a shared name establishes identity.
+
+Test with the standard Node, Python and browser commands in this guide. After a normal Pages release, open the example, submit it, choose a name and follow the federal name and historic-site links. Confirm the target uses the selected record's point, which may differ from the original centre.

@@ -11,3 +11,12 @@ test('rescinded names remain records and status filtering is explicit',()=>{cons
 test('CSV preserves quotes and protects spreadsheet formulas; GeoJSON handles missing points',()=>{const x={...normalizeFeature(feature),name:'=SUM(1,2) "quoted"',coords:null};assert.match(csv([x]),/"'=SUM\(1,2\) ""quoted"""/);assert.equal(geojson([x]).features[0].geometry,null);});
 test('distance uses geographic coordinates',()=>{assert.equal(distanceKm([-122,49],[-122,49]),0);assert.ok(Math.abs(distanceKm([0,0],[0,1])-111.19)<0.1);});
 test('CSV keeps numeric coordinates suitable for importing into maps',()=>{const text=csv([normalizeFeature(feature)]);assert.ok(text.includes('\"-122.5075\",\"49.36277\"'));});
+import {publicPointLinks,readPoint} from '../web/model.mjs';
+test('only a selected BC feature supplies outward coordinates in latitude-first order',()=>{
+  const links=publicPointLinks(normalizeFeature(feature));
+  assert.equal(links[0][1],'/namesforget/#group=bc&near=49.362770,-122.507500&km=10');
+  assert.equal(links[1][1],'/forgottenplaces/?nearLat=49.362770&nearLon=-122.507500&nearKm=25#nearby');
+  for (const coords of [null,[49,-122],[-45,60],[NaN,49]]) assert.deepEqual(publicPointLinks({id:'44',coords}),[]);
+  assert.deepEqual(readPoint('#near=49.1,-122.7&km=10'),{lat:49.1,lon:-122.7,km:'10'});
+  for (const hash of ['#near=49,-122','near=-122,49&km=5','near=49,-122&km=100','near=49,-122&near=50,-121&km=10','near=49,-122&km=10&name=33'])assert.throws(()=>readPoint(hash));
+});

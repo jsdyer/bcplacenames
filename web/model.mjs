@@ -43,3 +43,28 @@ export function csv(items) {
   return [['name','type','status','official','longitude','latitude','position','decision_date','source'],...items.map(x=>[x.name,x.type,x.status,x.official,x.coords?.[0],x.coords?.[1],x.position,x.decision,x.url])].map(r=>r.map(cell).join(',')).join('\r\n');
 }
 export function geojson(items) {return {type:'FeatureCollection',features:items.map(x=>({type:'Feature',geometry:x.coords?{type:'Point',coordinates:x.coords}:null,properties:{name:x.name,type:x.type,status:x.status,isOfficial:x.official,position:x.position,decisionDate:x.decision,source:x.url}}))};}
+
+// The province uses [longitude, latitude]. Shared points elsewhere on CoolCode
+// use latitude first. Never construct a handoff from GPS or search form inputs.
+function bcPoint(lon,lat) {
+  return Number.isFinite(lat) && Number.isFinite(lon) &&
+    lat>=48 && lat<=61 && lon>=-140 && lon<=-113;
+}
+export function publicPointLinks(feature) {
+  if (!Array.isArray(feature?.coords) || !/^\d+$/.test(feature.id) || !bcPoint(...feature.coords)) return [];
+  const [lon,lat]=feature.coords.map(v=>v.toFixed(6));
+  return [
+    ['Official names in BC within 10 km','/namesforget/#group=bc&near='+lat+','+lon+'&km=10'],
+    ['Historic places and wrecks within 25 km','/forgottenplaces/?'+new URLSearchParams({nearLat:lat,nearLon:lon,nearKm:25})+'#nearby']
+  ];
+}
+export function readPoint(hash) {
+  const params=new URLSearchParams(hash.replace(/^#/,''));
+  if (!params.has('near') && !params.has('km')) return null;
+  const raw=(params.get('near')||'').split(',');
+  const [lat,lon]=raw.map(Number),km=params.get('km');
+  if (params.getAll('near').length!==1 || params.getAll('km').length!==1 || params.has('name') ||
+      raw.length!==2 || raw.some(n=>!(/^-?\d{1,3}(?:\.\d{1,8})?$/).test(n)) || !bcPoint(lon,lat) ||
+      !['1','5','10','25'].includes(km)) throw new Error('That nearby link is incomplete or outside BC. Choose a point to start again.');
+  return {lat,lon,km};
+}

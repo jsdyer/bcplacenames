@@ -1,4 +1,4 @@
-import {API,PAGE_SIZE,queryURL,parseResponse,filterStatus,distanceKm,csv,geojson} from './model.mjs';
+import {API,PAGE_SIZE,queryURL,parseResponse,filterStatus,distanceKm,csv,geojson,publicPointLinks,readPoint} from './model.mjs?v=publicpoint';
 const $=s=>document.querySelector(s);
 const state={mode:'name',query:null,start:1,total:0,items:[],visible:[],selected:null,searchToken:0,detailToken:0};
 const cache=new Map(); let searchAbort,detailAbort,map,markers,pointLayer; const markerById=new Map();
@@ -58,6 +58,15 @@ function renderDetail(x,notice=''){
   const actions=el('div',undefined,'detail-actions'),link=el('a','Official record & history ↗');link.href=x.url;link.target='_blank';link.rel='noopener';
   const share=el('button','Copy place link');share.type='button';share.addEventListener('click',async()=>{const url=new URL(location.href);url.hash=`name=${x.id}`;try{await navigator.clipboard.writeText(url.href);share.textContent='Link copied';}catch{let input=panel.querySelector('.share-field');if(!input){input=el('input',undefined,'share-field');input.readOnly=true;input.setAttribute('aria-label','Place link to copy');panel.append(input);}input.value=url.href;input.focus();input.select();share.textContent='Select and copy the link';}});
   actions.append(link,share);if(x.coords){const near=el('button','Explore nearby');near.type='button';near.addEventListener('click',()=>{setPoint(x.coords[1],x.coords[0]);$('#category').value='all';$('#status-filter').value='all';search();});actions.append(near);}panel.append(actions);
+  const next=publicPointLinks(x);
+  if(next.length) {
+    const block=el('div',undefined,'place-links');
+    block.append(el('strong','Explore this area'),el('p','Use this record’s reference point to find nearby features. The same point may describe more than one place.'));
+    for(const [label,href] of next) {
+      const a=el('a',label+' →');a.href=href;a.rel='noreferrer';block.append(a);
+    }
+    panel.append(block);
+  }
   const related=[...new Set(x.related)].filter(id=>id!==x.id);if(related.length){const row=el('div',undefined,'related');row.append(el('span','Other name records for this feature:'));for(const id of related){const b=el('button',`Record ${id}`);b.addEventListener('click',()=>select(id));row.append(b);}panel.append(row);}
   panel.append(el('p',notice||'Decision dates describe naming decisions, not a place’s founding. Origin notes and pronunciation, where available, are on the official record.','footnote'));
 }
@@ -66,7 +75,9 @@ async function select(id){
   for(const b of document.querySelectorAll('.result'))b.setAttribute('aria-pressed',String(b.dataset.id===id));
   const known=state.items.find(x=>x.id===id);if(known)renderDetail(known,'Loading the full name record…');else $('#detail').replaceChildren(el('p','Loading name record…'));
   history.replaceState(null,'',`${location.pathname}${location.search}#name=${id}`);
-  try{const x=parseResponse(await request(`${API}names/${id}.json?outputSRS=4326`,detailAbort.signal),true);if(token!==state.detailToken)return;renderDetail(x);
+  try{const x=parseResponse(await request(`${API}names/${id}.json?outputSRS=4326`,detailAbort.signal),true);if(token!==state.detailToken)return;
+    if(x.id!==id)throw new Error('The returned name ID does not match this link.');
+    renderDetail(x);
     if(map&&x.coords){if(!markerById.has(id)){const m=L.circleMarker([x.coords[1],x.coords[0]],{bubblingMouseEvents:false,radius:8,color:'#fff',weight:2,fillColor:x.official?'#22674f':'#b26c3f',fillOpacity:1}).bindTooltip(el('span',x.name)).addTo(markers);markerById.set(id,m);}map.setView([x.coords[1],x.coords[0]],Math.max(map.getZoom(),11));markerById.get(id)?.openTooltip();}
   }catch(e){if(token!==state.detailToken||detailAbort.signal.aborted)return;if(known)renderDetail(known,`${e.message} Showing the search record; the official link is still available.`);else $('#detail').replaceChildren(el('h2','Record unavailable'),el('p',e.message));}
 }
@@ -82,5 +93,29 @@ for(const button of document.querySelectorAll('[data-example]'))button.addEventL
   else{setMode('name');$('#query').value=button.dataset.example==='golden'?'Golden Ears':'Macdonald Brook';}search();
 });
 $('#locate').addEventListener('click',()=>{if(!navigator.geolocation){message('Location is not available here. Enter coordinates or choose a map point.',true);return;}$('#locate').disabled=true;message('Waiting for your location permission…');navigator.geolocation.getCurrentPosition(p=>{setPoint(p.coords.latitude,p.coords.longitude);message('Location selected. Press Explore names to send these coordinates to the BC service.');$('#locate').disabled=false;},()=>{message('Location was unavailable or permission was declined. You can still choose a point on the map.',true);$('#locate').disabled=false;},{enableHighAccuracy:false,timeout:10000,maximumAge:60000});});
-initMap();const shared=location.hash.match(/^#name=(\d+)$/);if(shared)select(shared[1]);
-window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#name=(\d+)$/);if(m)select(m[1]);});
+function sharedLocation() {
+  const name=location.hash.match(/^#name=(\d+)$/);
+  if (name) {select(name[1]);return;}
+  const params=new URLSearchParams(location.hash.slice(1));
+  if (!['near','km','name'].some(k=>params.has(k))) return;
+  searchAbort?.abort();detailAbort?.abort();
+  state.searchToken++;state.detailToken++;
+  state.query=null;state.visible=[];state.items=[];state.selected=null;state.total=0;
+  emptyDetail();renderResults();pointLayer?.clearLayers();
+  $('#submit').disabled=false;$('#submit').firstChild.textContent='Explore names ';
+  $('#results').removeAttribute('aria-busy');
+  try {
+    const point=readPoint(location.hash);
+    if (!point) throw new Error('That name link has no valid record number. Search for a place instead.');
+    setPoint(point.lat,point.lon);
+    $('#radius').value=point.km;
+    $('#category').value='all';$('#status-filter').value='all';
+    message('Reference point ready. Select Explore names to send this point to the BC Geographical Names service.');
+    $('#search').scrollIntoView({block:'start'});
+  }catch(e){
+    $('#latitude').value='';$('#longitude').value='';message(e.message,true);
+    $('#message').scrollIntoView({block:'center'});
+  }
+}
+initMap();sharedLocation();
+window.addEventListener('hashchange',sharedLocation);
